@@ -1,0 +1,63 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サイコロの6×6表 | mathterpiece</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf5f3;color:#152f31;font:16px system-ui}main{max-width:740px;margin:auto;padding:20px 12px}h1{font-size:clamp(24px,5vw,36px);margin:.25em 0}header small{font-weight:800;color:#176359}.card{background:white;border:1px solid #cde0db;border-radius:16px;padding:12px;margin-top:14px}.controls{display:flex;gap:9px;flex-wrap:wrap;align-items:end}label{display:grid;gap:4px;font-weight:700;font-size:.88rem}select,input,button{font:inherit;color:inherit;background:white;border:1px solid #8ba9a4;border-radius:8px;min-height:42px;padding:6px 8px}input{width:5em}button{cursor:pointer}button:hover{background:#e5f4ef}:focus-visible{outline:3px solid #116963;outline-offset:2px}.axis{text-align:center;font-weight:700;margin:0 0 5px}table{width:100%;table-layout:fixed;border-spacing:3px;text-align:center}th,td{border-radius:6px;background:#eef3f2;height:clamp(32px,8vw,54px)}th{background:#d7e9e4;font-weight:800}th.corner{font-size:clamp(8px,2.5vw,12px);line-height:1.2}td{font-weight:650;font-variant-numeric:tabular-nums}td.hit{background:#ffdf76;color:#382400;box-shadow:inset 0 0 0 2px #98630a;font-weight:850}.summary{margin:.6em 0 .1em;font-weight:750}.hint{margin:.4em 0;color:#365552}.examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+</style><main><header><small>mathterpiece 工房</small><h1>サイコロの6×6表</h1><p class="hint">サイコロを2回振るときの36通りを表で確認しよう。</p></header>
+<section class="card" aria-label="条件の設定"><div class="controls"><label>交点の数字<select id="op"><option value="sum">和</option><option value="product">積</option></select></label><label>光らせる条件<select id="cmp"><option value="eq">と等しい</option><option value="ge">以上</option><option value="le">以下</option><option value="gt">より大きい</option><option value="lt">より小さい</option><option value="ne">と異なる</option><option value="even">偶数</option><option value="odd">奇数</option><option value="none">なし</option></select></label><label id="numberLabel">基準の数<input id="number" type="number" step="1" value="7"></label></div>
+<div class="examples"><button type="button" data-example="sum,eq,7">和が7</button><button type="button" data-example="sum,ge,6">和が6以上</button><button type="button" data-example="product,even,7">積が偶数</button></div></section>
+<section class="card" aria-label="結果の表"><p class="axis">横：2回目の出目</p><table id="grid" aria-label="縦が1回目、横が2回目の出目"><thead></thead><tbody></tbody></table><p id="summary" class="summary" aria-live="polite"></p><p class="hint">公平なサイコロを使い、2回の出目は独立とします。</p></section></main>
+<script>
+const op = document.querySelector('#op');
+const cmp = document.querySelector('#cmp');
+const number = document.querySelector('#number');
+const numberLabel = document.querySelector('#numberLabel');
+const grid = document.querySelector('#grid');
+const summary = document.querySelector('#summary');
+const faces = [1,2,3,4,5,6];
+const comparisons = {
+  eq: (v,n) => v === n, ge: (v,n) => v >= n, le: (v,n) => v <= n,
+  gt: (v,n) => v > n, lt: (v,n) => v < n, ne: (v,n) => v !== n,
+  even: v => v % 2 === 0, odd: v => v % 2 !== 0
+};
+const labels = {eq:'',ge:'以上',le:'以下',gt:'より大きい',lt:'より小さい',ne:'と異なる'};
+grid.tHead.innerHTML = '<tr><th class="corner">1回目↓<br>2回目→</th>' +
+  faces.map(face => '<th scope="col">'+face+'</th>').join('') + '</tr>';
+function gcd(a,b) {
+  while (b) [a,b] = [b,a%b];
+  return a;
+}
+function render() {
+  const mode = cmp.value;
+  const usesNumber = Object.hasOwn(labels, mode);
+  const threshold = number.valueAsNumber;
+  const valid = !usesNumber || Number.isInteger(threshold);
+  number.disabled = !usesNumber;
+  numberLabel.hidden = !usesNumber;
+  const sumMode = op.value === 'sum';
+  let count = 0;
+  grid.tBodies[0].innerHTML = faces.map(first => {
+    const cells = faces.map(second => {
+      const value = sumMode ? first + second : first * second;
+      const hit = valid && comparisons[mode]?.(value, threshold);
+      if (hit) count++;
+      return hit ? '<td class="hit" aria-label="'+value+'、条件に一致">'+value+'</td>' : '<td>'+value+'</td>';
+    }).join('');
+    return '<tr><th scope="row">'+first+'</th>'+cells+'</tr>';
+  }).join('');
+  if (mode === 'none') { summary.textContent = '全部で36通り'; return; }
+  if (!valid) { summary.textContent = '基準の数を整数で入力してください。'; return; }
+  const condition = usesNumber ? threshold + labels[mode] : mode === 'even' ? '偶数' : '奇数';
+  const divisor = gcd(count,36);
+  const reduced = divisor === 1 ? '' : ' = ' + (count/divisor) + '/' + (36/divisor);
+  summary.textContent = (sumMode ? '和' : '積') + 'が' + condition + '：' + count + '通り / 36通り（確率 ' + count + '/36' + reduced + '）';
+}
+op.addEventListener('change',render);
+cmp.addEventListener('change',render);
+number.addEventListener('input',render);
+document.querySelectorAll('[data-example]').forEach(button => {
+  button.addEventListener('click', () => {
+    [op.value,cmp.value,number.value] = button.dataset.example.split(',');
+    render();
+  });
+});
+render();
+</script></html>
